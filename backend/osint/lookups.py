@@ -2,9 +2,10 @@
 import asyncio, ipaddress, re, socket
 from datetime import datetime, timezone
 from urllib.parse import quote, urlparse
+import xml.etree.ElementTree as ET
 import httpx
 from html.parser import HTMLParser
-UA='SkarfNet/1.0 (local public-source research; contact: local user)'
+UA='Mozilla/5.0 (compatible; SkarfNet/1.1; +https://github.com/ZxcBerda/skarf-corporation)'
 def result(title,summary,source,url,confidence=70): return {'title':title,'summary':summary,'source_name':source,'url':url,'confidence':confidence}
 class DDGParser(HTMLParser):
     def __init__(self): super().__init__(); self.items=[]; self.capture=False; self.buf=''; self.href=''
@@ -19,11 +20,56 @@ class DDGParser(HTMLParser):
             if self.href.startswith('http'):self.items.append((self.buf.strip(),self.href))
             self.capture=False
 async def search_web(q,limit=6):
-    url='https://html.duckduckgo.com/html/?q='+quote(q)
-    async with httpx.AsyncClient(timeout=12,headers={'User-Agent':UA},follow_redirects=True) as c:
-        r=await c.get(url);r.raise_for_status()
-    p=DDGParser();p.feed(r.text)
-    return [result(t,f'Public search result for “{q}”. Confirm the content directly at the source.',urlparse(u).hostname or 'DuckDuckGo',u,45) for t,u in p.items[:limit]]
+    """Search indexed public web pages; use Bing RSS when DDG blocks automation."""
+    headers={'User-Agent':UA,'Accept':'application/rss+xml, application/xml, text/html;q=0.9'}
+    errors=[]
+    async with httpx.AsyncClient(timeout=15,headers=headers,follow_redirects=True) as c:
+        # Bing's lightweight RSS endpoint is parseable and avoids brittle HTML selectors.
+        try:
+            u='https://www.bing.com/search?format=rss&q='+quote(q)
+            r=await c.get(u);r.raise_for_status()
+            root=ET.fromstring(r.content)
+            items=[]
+            for item in root.findall('.//item'):
+                title=(item.findtext('title') or '').strip()
+                link=(item.findtext('link') or '').strip()
+                desc=re.sub(r'<[^>]+>',' ',item.findtext('description') or '')
+                desc=' '.join(desc.split())
+                if title and link.startswith(('https://','http://')):
+                    items.append(result(title,desc or f'Public web index result for “{q}”. Verify the page at the source.','Bing public web index',link,45))
+            if items:
+                return _unique_results(items,limit)
+        except (httpx.HTTPError, ET.ParseError, ValueError) as exc:
+            errors.append(f'Bing: {type(exc).__name__}')
+        # DuckDuckGo remains a secondary source; its HTML endpoint may return a challenge page.
+        try:
+            u='https://html.duckduckgo.com/html/?q='+quote(q)
+            r=await c.get(u);r.raise_for_status()
+            p=DDGParser();p.feed(r.text)
+            items=[result(t,f'Public search result for “{q}”. Confirm the content directly at the source.',urlparse(link).hostname or 'DuckDuckGo',link,45) for t,link in p.items if t]
+            return _unique_results(items,limit)
+        except (httpx.HTTPError, ValueError) as exc:
+            errors.append(f'DuckDuckGo: {type(exc).__name__}')
+    if errors:
+        raise RuntimeError('Public web search unavailable ('+'; '.join(errors)+'). Check the network and retry.')
+    return []
+
+def _unique_results(items,limit):
+    seen=set(); unique=[]
+    for item in items:
+        key=item['url'].split('#',1)[0].rstrip('/')
+        if key not in seen:
+            seen.add(key); unique.append(item)
+        if len(unique)>=limit: break
+    return unique
+
+async def search_web_many(queries,limit=10):
+    batches=await asyncio.gather(*(search_web(q,limit=6) for q in queries),return_exceptions=True)
+    errors=[x for x in batches if isinstance(x,Exception)]
+    items=[item for batch in batches if isinstance(batch,list) for item in batch]
+    if items: return _unique_results(items,limit)
+    if errors: raise RuntimeError(str(errors[0]))
+    return []
 async def dns_query(name,typ):
     async with httpx.AsyncClient(timeout=8,headers={'User-Agent':UA}) as c:
         r=await c.get('https://dns.google/resolve',params={'name':name,'type':typ},headers={'accept':'application/dns-json'});r.raise_for_status();return r.json()
@@ -69,7 +115,7 @@ async def lookup(kind,q):
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",q):raise ValueError('Enter a valid email address.')
         domain=q.rsplit('@',1)[1]
         res=await lookup_domain(domain)
-        return [result('Email domain signals',f'Public DNS and registration findings for {domain}. No stolen-password database was queried; domain records do not establish mailbox ownership or breach status.', 'SkarfNet · derived from attributed domain findings','https://rdap.org/domain/'+quote(domain),55),*res]
+        return res
     if kind=='username':
         if len(q)>100:raise ValueError('Username must be at most 100 characters.')
         return await search_web(f'"{q}" public profile')

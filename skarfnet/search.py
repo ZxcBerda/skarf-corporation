@@ -75,12 +75,42 @@ async def search(kind: str, query: str) -> list[dict]:
         lei, gdelt = await asyncio.gather(gleif_entity(resolved_query), gdelt_mentions(resolved_query), return_exceptions=True)
         return [r for result_set in (lei, gdelt) if isinstance(result_set, list) for r in result_set]
     if resolved_kind == "fio":
-        import asyncio
-        web, news = await asyncio.gather(existing_lookup("username", f'"{resolved_query}"'), gdelt_mentions(resolved_query), return_exceptions=True)
+        from backend.osint.lookups import search_web_many
+        web, news = await asyncio.gather(search_web_many([f'"{resolved_query}"', resolved_query]), gdelt_mentions(resolved_query), return_exceptions=True)
         return [r for result_set in (web, news) if isinstance(result_set, list) for r in result_set]
     if resolved_kind == "phone":
-        from backend.osint.lookups import search_web
-        return await search_web(f'"{resolved_query}"')
+        from backend.osint.lookups import search_web_many
+        digits = "".join(c for c in resolved_query if c.isdigit())
+        variants = {f'"{digits}"'}
+        if len(digits) == 11:
+            groups = (digits[0], digits[1:4], digits[4:7], digits[7:9], digits[9:11])
+            variants.add('"' + " ".join(groups) + '"')
+            variants.add('"' + "-".join(groups) + '"')
+        return await search_web_many(list(variants), limit=12)
+    if resolved_kind == "username":
+        from backend.osint.lookups import search_web_many
+        handle = resolved_query.lstrip("@")
+        queries = [
+            f'"{handle}" (site:instagram.com OR site:tiktok.com OR site:threads.net)',
+            f'"{handle}" (site:github.com OR site:reddit.com OR site:youtube.com)',
+            f'"{handle}" (site:x.com OR site:facebook.com OR site:linkedin.com)',
+            f'"{handle}" username profile',
+        ]
+        return await search_web_many(queries, limit=20)
+    if resolved_kind == "email":
+        from backend.osint.lookups import search_web_many
+        base, web = await asyncio.gather(
+            existing_lookup("email", resolved_query),
+            search_web_many([f'"{resolved_query}"', f'"{resolved_query.rsplit("@", 1)[1]}" "contact"']),
+            return_exceptions=True,
+        )
+        results = []
+        for result_set in (base, web):
+            if isinstance(result_set, list): results.extend(result_set)
+        if results: return results
+        errors = [x for x in (base, web) if isinstance(x, Exception)]
+        if errors: raise RuntimeError(str(errors[0]))
+        return []
     return await existing_lookup(resolved_kind, resolved_query)
 
 def search_sync(kind: str, query: str) -> list[dict]:

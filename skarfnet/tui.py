@@ -341,7 +341,7 @@ class SkarfNetApp(App):
             ("IANA RDAP", "READY", "Domain / IP / email domain", "Public endpoint · no key"),
             ("Google Public DNS", "READY", "Domain / email domain", "Public endpoint · no key"),
             ("crt.sh", "READY", "Domain / URL host", "Public CT search · no key"),
-            ("DuckDuckGo HTML", "READY", "Username", "Public web results · variable"),
+            ("Public web search", "READY", "Names / phones / usernames / email mentions", "Bing RSS with DuckDuckGo fallback; indexed pages only"),
             ("RIPEstat", "READY" if settings.ripestat_use_authorized else "OPT-IN", "IP / ASN", "Free service terms restrict use to noncommercial applications"),
             ("GLEIF", "READY", "Organization", "Public LEI records · CC0 data"),
             ("GDELT", "READY", "Public mentions", "Public news search · no key"),
@@ -469,10 +469,13 @@ class SkarfNetApp(App):
             timestamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
             for index, result in enumerate(results, 1):
                 table.add_row(str(index), result["source_name"], result["title"], f"{result['confidence']:.0f}%")
-            self.query_one("#search-meta", Static).update(f"{len(results)} sourced result(s) · retrieved {timestamp} · query saved locally")
+            if results:
+                self.query_one("#search-meta", Static).update(f"{len(results)} sourced result(s) · retrieved {timestamp} · query saved locally")
+            else:
+                self.query_one("#search-meta", Static).update(f"No indexed public results · retrieved {timestamp} · this does not prove the information is absent")
             self.query_one("#source-info", Static).update("Select a result row to inspect provenance.")
             self.refresh_data()
-            self.notify(f"Search complete · {len(results)} result(s)", severity="information", timeout=3)
+            self.notify(f"Search complete · {len(results)} result(s)", severity="information" if results else "warning", timeout=4)
         except Exception as exc:
             self.query_one("#search-meta", Static).update(f"[bold #ff667a]LOOKUP FAILED[/] · {exc}")
         finally:
