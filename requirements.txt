@@ -6,3 +6,8 @@ pydantic>=2.7,<3
 rich>=13.7,<15
 textual>=0.58,<9
 typer>=0.12,<1
+requests
+beautifulsoup4
+colorama
+dnspython
+rarfile
