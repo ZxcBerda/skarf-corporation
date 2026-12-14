@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080b12"><meta name="description" content="SkarfNet — local-first public-source intelligence workspace"><link rel="manifest" href="manifest.json"><link rel="icon" href="assets/icon.svg"><link rel="stylesheet" href="css/app.css"><title>SkarfNet — Intelligence Workspace</title>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar"><a class="brand" href="#dashboard"><span class="brand-mark">S</span><span>SKARF<span class="brand-light">NET</span><small>INTELLIGENCE WORKSPACE</small></span></a><div class="workspace"><span class="pulse"></span> LOCAL WORKSPACE <span class="chevron">⌄</span></div><div class="nav-caption">WORKSPACE</div><nav id="navigation">
+<a class="nav-link active" data-view="dashboard"><i>◈</i> Dashboard</a><a class="nav-link" data-view="search"><i>⌕</i> OSINT Search</a><a class="nav-link" data-view="username"><i>@</i> Username Intel</a><a class="nav-link" data-view="email"><i>✉</i> Email Intel</a><a class="nav-link" data-view="domain"><i>⌘</i> Domain Intel</a><a class="nav-link" data-view="ip"><i>⌁</i> IP Intelligence</a><a class="nav-link" data-view="social"><i>◎</i> Social Intelligence</a><a class="nav-link" data-view="browser"><i>▣</i> Browser Center</a><a class="nav-link" data-view="privacy"><i>⛨</i> Privacy Center</a><a class="nav-link" data-view="forensics"><i>◉</i> Digital Forensics</a><a class="nav-link" data-view="graph"><i>⌘</i> Intelligence Graph</a><a class="nav-link" data-view="investigations"><i>▤</i> Investigations</a><a class="nav-link" data-view="reports"><i>▧</i> Reports</a><a class="nav-link" data-view="settings"><i>⚙</i> Settings</a></nav><div class="sidebar-bottom"><div class="safe-card"><span class="safe-icon">⬡</span><div><b>Private by design</b><small>Your data stays on this device.</small></div></div><div class="profile"><span class="avatar">S</span><span><b>Local Analyst</b><small>Offline workspace</small></span><button aria-label="Profile options">···</button></div></div></aside>
+<main class="main"><header class="topbar"><button id="menuToggle" class="icon-btn menu-toggle" aria-label="Open menu">☰</button><div class="breadcrumbs">Workspace <span>/</span> <b id="crumb">Dashboard</b></div><div class="top-actions"><span class="system-status"><i></i> SYSTEM OPERATIONAL</span><button class="icon-btn" id="helpBtn" title="About SkarfNet">?</button><button class="new-case" id="newCase">＋ <span>New investigation</span></button></div></header>
+<div class="content" id="content"></div>
+</main></div><div class="toast" id="toast"></div><div class="modal-backdrop" id="modal"><section class="modal"><button class="modal-close" id="closeModal">×</button><div id="modalBody"></div></section></div>
+<script src="js/app.js"></script>
+</body></html>
